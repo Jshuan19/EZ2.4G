@@ -925,9 +925,6 @@ DEVICES = [
 
 
 def read_mouse(ifaces: list[HidIface]) -> Reading:
-    # 测试：临时忘记鼠标（VID/PID 与协讼
-    return Reading(ok=False, name="", source="", present=False,
-                   detail="已临时忘记该设备")
     spec = DEVICES[0]
     cands = [d for d in ifaces if (d.vid, d.pid) in spec.ids]
     if not cands:
@@ -961,9 +958,6 @@ def read_mouse(ifaces: list[HidIface]) -> Reading:
 
 
 def read_headset(ifaces: list[HidIface]) -> Reading:
-    # 测试：临时忘记机（VID/PID 与协讼
-    return Reading(ok=False, name="", source="", present=False,
-                   detail="已临时忘记该设备")
     spec = DEVICES[1]
     cands = [d for d in ifaces if (d.vid, d.pid) in spec.ids]
     if not cands:
@@ -2686,11 +2680,36 @@ def print_once():
     res = apply_last_known(read_all())
     for key in ("mouse", "headset"):
         r = res[key]
+        name = r.name or (DEVICES[0].name if key == "mouse"
+                          else DEVICES[1].name)
+        if r.ok:
+            suffix = f"；{r.detail}" if r.stale else f"（{r.source}）"
+            print(f"{name}：{r.level}%{suffix}")
+        else:
+            print(f"{name}：{r.text}（{r.detail}）")
+
+    extras = [(k, r) for k, r in res.items()
+              if k not in ("mouse", "headset")]
+    for key, r in extras:
         if r.ok:
             suffix = f"；{r.detail}" if r.stale else f"（{r.source}）"
             print(f"{r.name}：{r.level}%{suffix}")
         else:
             print(f"{r.name}：{r.text}（{r.detail}）")
+
+    if any(r.ok for r in res.values()):
+        return
+    known_present = any(res[k].present for k in ("mouse", "headset"))
+    unknown_present = any(r.present for _, r in extras)
+    if unknown_present and not known_present:
+        print("提示：检测到未支持的设备，内置支持表里没有它的电量协议。")
+        print("      可运行 python my_devices.py 打开面板，")
+        print("      在未知设备卡片上点「点我解决」，按抓包流程尝试读取。")
+    elif not known_present:
+        print("提示：没有找到受支持的设备，请确认 2.4G 接收器已插好；")
+        print("      支持表见 README。")
+    else:
+        print("提示：设备已找到但没读到电量，可能处于休眠，动一下设备再试。")
 
 
 def list_devices():
